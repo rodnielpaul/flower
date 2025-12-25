@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Perfectly Aligned Natural Bouquet</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(180deg, #2d1b22 0%, #1a0f12 100%);
+            --soil-color: #3e2723;
+            --soil-top: #5d4037;
+            --soft-pink: #ffc1e3;
+            --mid-pink: #f48fb1;
+            --deep-pink: #f06292;
+            --glow-pink: rgba(255, 193, 227, 0.6);
+            --stem-green: #4e6e5d;
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            height: 100%; width: 100%;
+            background: var(--bg-gradient);
+            overflow: hidden;
+            font-family: 'Georgia', serif;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        /* --- UI Controls --- */
+        #sidebar {
+            position: absolute; left: 10px; top: 50%;
+            transform: translateY(-50%);
+            width: 70px; background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            border-radius: 35px; padding: 15px 5px;
+            display: flex; flex-direction: column; align-items: center;
+            z-index: 100; border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .tool {
+            width: 50px; height: 50px;
+            background: rgba(255,255,255,0.9); border-radius: 50%;
+            margin: 10px 0; display: flex; justify-content: center;
+            align-items: center; font-size: 22px; cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .tool:active { transform: scale(0.9); }
+        .tool.active { background: var(--mid-pink); color: white; box-shadow: 0 0 15px var(--glow-pink); }
+        .tool.disabled { opacity: 0.2; pointer-events: none; }
+
+        #instructions { color: white; font-size: 9px; text-align: center; margin-top: 5px; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* --- Garden Engine --- */
+        #garden {
+            position: relative; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: flex-end;
+        }
+
+        .flower-entity {
+            position: absolute;
+            bottom: 95px; left: 50%;
+            width: 200px; transform: translateX(-50%);
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        .stem-path {
+            fill: none; stroke: var(--stem-green); stroke-width: 5; stroke-linecap: round;
+            stroke-dasharray: 1000; stroke-dashoffset: 1000;
+            /* ADJUSTED: 4.5s for a slightly faster but still slow growth */
+            transition: stroke-dashoffset 4.5s cubic-bezier(0.4, 0, 0.2, 1);
+            will-change: stroke-dashoffset;
+        }
+
+        .flower-head {
+            position: absolute; top: 0; left: 0; 
+            transform: translate3d(-50%, -100%, 0) scale(0);
+            /* ADJUSTED: Blooms fully over 4 seconds */
+            transition: transform 4.0s cubic-bezier(0.2, 0.5, 0.3, 1);
+            transition-delay: 0.2s; 
+            will-change: transform;
+        }
+
+        .growing .stem-path { stroke-dashoffset: 0; }
+        .growing .flower-head { transform: translate3d(-50%, -100%, 0) scale(var(--s)) rotate(var(--rot)); }
+
+        /* --- Designs --- */
+        .rose {
+            width: 40px; height: 38px;
+            background: var(--mid-pink); border-radius: 50% 50% 35% 35%;
+            box-shadow: 0 0 10px var(--glow-pink), inset 0 0 12px var(--deep-pink);
+        }
+
+        .tulip {
+            width: 35px; height: 45px;
+            background: var(--deep-pink); border-radius: 5px 5px 15px 15px;
+            box-shadow: 0 0 10px var(--glow-pink);
+            clip-path: polygon(0% 0%, 20% 20%, 50% 0%, 80% 20%, 100% 0%, 100% 100%, 0% 100%);
+        }
+
+        .rain-drop {
+            position: absolute; width: 1px; height: 25px;
+            background: rgba(255, 193, 227, 0.4); top: -30px;
+            pointer-events: none; animation: fall linear forwards;
+        }
+        @keyframes fall { to { transform: translate3d(0, 110vh, 0); } }
+
+        #soil-bed { width: 100%; height: 100px; background: var(--soil-color); border-top: 8px solid var(--soil-top); position: relative; z-index: 10; }
+        
+        #message-box { 
+            position: absolute; top: 12%; width: 100%; text-align: center; 
+            color: white; opacity: 0; transition: opacity 1.5s ease-in; pointer-events: none;
+            padding: 0 20px; box-sizing: border-box;
+        }
+        #message-box h1 { font-size: 1.5rem; margin: 5px 0; }
+        
+        .seed-dot { position: absolute; width: 4px; height: 4px; background: #211512; border-radius: 50%; top: 10px; }
+        #replay-btn { 
+            position: absolute; bottom: 120px; right: 20px; padding: 12px 18px; 
+            border-radius: 25px; background: rgba(255,255,255,0.15); color: white; 
+            border: 1px solid var(--soft-pink); cursor: pointer; display: none; z-index: 200;
+            font-size: 14px; backdrop-filter: blur(5px);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <div id="seed-btn" class="tool">🌱</div>
+        <div id="water-btn" class="tool disabled">🌧️</div>
+        <p id="instructions">Tap Seed</p>
+    </div>
+
+    <button id="replay-btn" onclick="location.reload()">Grow Again? ❤️</button>
+
+    <div id="garden">
+        <div id="message-box">
+            <h1>Belated Happy Monthsary Loveyy,</h1>
+            <h1 style="font-size: 2.2rem; color: var(--soft-pink);">I love Youuuu ❤️</h1>
+        </div>
+        <div id="soil-bed"></div>
+    </div>
+
+    <script>
+        const seedBtn = document.getElementById('seed-btn');
+        const waterBtn = document.getElementById('water-btn');
+        const soil = document.getElementById('soil-bed');
+        const garden = document.getElementById('garden');
+        const messageBox = document.getElementById('message-box');
+        const instr = document.getElementById('instructions');
+
+        let gameState = 'start';
+
+        seedBtn.addEventListener('click', () => {
+            if (gameState === 'start') {
+                seedBtn.classList.add('active');
+                instr.innerText = "Tap Soil";
+            }
+        });
+
+        soil.addEventListener('click', () => {
+            if (gameState === 'start' && seedBtn.classList.contains('active')) {
+                gameState = 'planted';
+                seedBtn.classList.remove('active');
+                seedBtn.classList.add('disabled');
+                waterBtn.classList.remove('disabled');
+                instr.innerText = "Tap Rain";
+                
+                for(let i=0; i<6; i++) {
+                    const s = document.createElement('div');
+                    s.className = 'seed-dot';
+                    s.style.left = (45 + Math.random()*10) + '%';
+                    soil.appendChild(s);
+                }
+            }
+        });
+
+        waterBtn.addEventListener('click', () => {
+            if (gameState === 'planted') {
+                gameState = 'growing';
+                waterBtn.classList.add('disabled');
+                instr.innerText = "Growing...";
+                
+                for (let i = 0; i < 30; i++) { 
+                    setTimeout(() => {
+                        const drop = document.createElement('div');
+                        drop.className = 'rain-drop';
+                        drop.style.left = Math.random() * 100 + 'vw';
+                        drop.style.animationDuration = (Math.random() * 0.5 + 0.5) + 's';
+                        document.body.appendChild(drop);
+                        setTimeout(() => drop.remove(), 1000);
+                    }, i * 40);
+                }
+                
+                setTimeout(growBouquet, 400); 
+            }
+        });
+
+        function growBouquet() {
+            const flowerCount = 6;
+            for (let i = 0; i < flowerCount; i++) {
+                const entity = document.createElement('div');
+                entity.className = 'flower-entity';
+                
+                const h = 160 + Math.random() * 100;
+                const bendX = (Math.random() - 0.5) * 80;
+                const scale = 0.7 + Math.random() * 0.5;
+                const offset = (i - (flowerCount-1)/2) * 35;
+                const finalX = 100 + bendX; 
+
+                entity.style.left = `calc(50% + ${offset}px)`;
+                entity.style.setProperty('--rot', (bendX / 3) + 'deg');
+                entity.style.setProperty('--s', scale);
+
+                const isRose = (i % 2 === 0);
+                const bloomHTML = isRose ? '<div class="rose"></div>' : '<div class="tulip"></div>';
+
+                entity.innerHTML = `
+                    <div class="flower-head" style="left: ${finalX}px;">${bloomHTML}</div>
+                    <svg class="stem-svg" height="${h}" viewBox="0 0 200 ${h}">
+                        <path class="stem-path" d="M 100 ${h} Q ${100 + bendX} ${h/2} ${finalX} 0" />
+                    </svg>
+                `;
+
+                garden.insertBefore(entity, soil);
+                requestAnimationFrame(() => {
+                    setTimeout(() => entity.classList.add('growing'), 50);
+                });
+            }
+            
+            /* TIMING: 
+               Stem finishes at 4.5s.
+               Reveal at 5.0s (5000ms) = exactly 0.5s after bloom.
+            */
+            setTimeout(() => {
+                messageBox.style.opacity = '1';
+                document.getElementById('replay-btn').style.display = 'block';
+                instr.innerText = "❤️";
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
